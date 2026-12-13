@@ -1,4 +1,4 @@
-# bazzite_ryzen_thermal_guard
+# Ryzen Thermal Guard
 
 Dynamic thermal guard daemon and lightweight system tray monitor for AMD Ryzen laptops on Linux.
 
@@ -21,22 +21,25 @@ It keeps full gaming/boost performance during normal operation, automatically ap
 
 ---
 
-## Requirements
+## Supported Distributions & Dependencies
 
-- Linux with AMD `k10temp` hwmon driver and `ryzen_smu` / `ryzenadj` support
-- `systemd`, `bash`, and optionally `tuned` (`tuned-adm`)
-- For the tray monitor:
-  - Python 3
-  - PyGObject (`Gtk 3.0`, `AppIndicator3 0.1`, `Notify 0.7`, `GLib 2.0`)
-  - `Pillow` (`PIL`)
+Works on any Linux distribution with `systemd`, AMD `k10temp`, and `ryzenadj` (tested on Fedora/Bazzite, compatible with Ubuntu/Debian, Arch Linux, and openSUSE):
+
+- **Daemon:** `bash`, `systemd`, `ryzenadj` (with `ryzen_smu` kernel module or `/dev/mem` access), and optionally `tuned` (`tuned-adm`).
+- **Tray Monitor:** Python 3, PyGObject (`Gtk 3.0`, `AppIndicator3` or `AyatanaAppIndicator3`, `Notify 0.7`, `GLib 2.0`), and `Pillow` (`PIL`).
+
+Package hints:
+- **Fedora / Bazzite:** `python3-gobject gtk3 libappindicator-gtk3 libnotify python3-pillow`
+- **Ubuntu / Debian:** `python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 gir1.2-notify-0.7 python3-pil`
+- **Arch Linux:** `python-gobject gtk3 libappindicator-gtk3 libnotify python-pillow`
 
 ---
 
 ## Installation
 
 ```bash
-git clone https://github.com/adjieputnug/bazzite_ryzen_thermal_guard.git
-cd bazzite_ryzen_thermal_guard
+git clone https://github.com/adjieputnug/ryzen-thermal-guard.git
+cd ryzen-thermal-guard
 chmod +x install.sh
 ./install.sh --install
 ```
@@ -62,7 +65,7 @@ COOL_EXIT_C=75
 COOL_HOLD_TICKS=4
 POLL_SEC=4
 REFRESH_TICKS=15
-TUNED_NORMAL_PROFILE="balanced-bazzite"
+TUNED_NORMAL_PROFILE="auto"
 ```
 
 Apply changes:

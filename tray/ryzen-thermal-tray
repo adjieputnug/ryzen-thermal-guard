@@ -10,10 +10,16 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "3.0")
-gi.require_version("AppIndicator3", "0.1")
 gi.require_version("Notify", "0.7")
 
-from gi.repository import AppIndicator3, GLib, Gtk, Notify  # noqa: E402
+try:
+    gi.require_version("AppIndicator3", "0.1")
+    from gi.repository import AppIndicator3 as AppIndicator  # noqa: E402
+except ValueError:
+    gi.require_version("AyatanaAppIndicator3", "0.1")
+    from gi.repository import AyatanaAppIndicator3 as AppIndicator  # noqa: E402
+
+from gi.repository import GLib, Gtk, Notify  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 STATUS_PATH = Path("/run/ryzen-thermal-guard/status.json")
@@ -115,12 +121,12 @@ class RyzenThermalTray:
         self.details_label: Gtk.Label | None = None
         self.logs_view: Gtk.TextView | None = None
 
-        self.indicator = AppIndicator3.Indicator.new(
+        self.indicator = AppIndicator.Indicator.new(
             "ryzen-thermal-guard",
             "utilities-system-monitor",
-            AppIndicator3.IndicatorCategory.HARDWARE,
+            AppIndicator.IndicatorCategory.HARDWARE,
         )
-        self.indicator.set_status(AppIndicator3.IndicatorStatus.ACTIVE)
+        self.indicator.set_status(AppIndicator.IndicatorStatus.ACTIVE)
 
         self.menu = Gtk.Menu()
         self.item_status = Gtk.MenuItem(label="Status: Initializing...")

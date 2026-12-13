@@ -13,7 +13,7 @@ COOL_EXIT_C=75
 COOL_HOLD_TICKS=4
 POLL_SEC=4
 REFRESH_TICKS=15
-TUNED_NORMAL_PROFILE="balanced-bazzite"
+TUNED_NORMAL_PROFILE="auto"
 
 if [[ -r "$CONFIG_FILE" ]]; then
   # shellcheck source=/dev/null
@@ -74,12 +74,31 @@ set_boost() {
   fi
 }
 
+resolve_normal_profile() {
+  if [[ "$TUNED_NORMAL_PROFILE" == "auto" ]]; then
+    local profiles
+    profiles=$(tuned-adm list 2>/dev/null || true)
+    if grep -qE "^- balanced-bazzite([[:space:]]|$)" <<<"$profiles"; then
+      echo "balanced-bazzite"
+    elif grep -qE "^- balanced([[:space:]]|$)" <<<"$profiles"; then
+      echo "balanced"
+    else
+      echo ""
+    fi
+  else
+    echo "$TUNED_NORMAL_PROFILE"
+  fi
+}
+
 ensure_normal_profile() {
   if [[ -n "${TUNED_NORMAL_PROFILE}" ]] && command -v tuned-adm >/dev/null 2>&1; then
-    local active
-    active=$(get_tuned_profile)
-    if [[ "$active" != "$TUNED_NORMAL_PROFILE" ]]; then
-      tuned-adm profile "$TUNED_NORMAL_PROFILE" >/dev/null 2>&1 || true
+    local target active
+    target=$(resolve_normal_profile)
+    if [[ -n "$target" ]]; then
+      active=$(get_tuned_profile)
+      if [[ "$active" != "$target" ]]; then
+        tuned-adm profile "$target" >/dev/null 2>&1 || true
+      fi
     fi
   fi
 }
