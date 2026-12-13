@@ -35,8 +35,10 @@ do_install() {
   sudo systemctl daemon-reload
   sudo systemctl enable --now ryzen-thermal-guard.service
 
-  mkdir -p "${HOME}/.config/autostart"
+  mkdir -p "${HOME}/.config/autostart" "${HOME}/.local/share/applications"
   install -m 644 "${SCRIPT_DIR}/desktop/ryzen-thermal-tray.desktop" "${HOME}/.config/autostart/ryzen-thermal-tray.desktop"
+  install -m 644 "${SCRIPT_DIR}/desktop/ryzen-thermal-tray.desktop" "${HOME}/.local/share/applications/ryzen-thermal-tray.desktop"
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${HOME}/.local/share/applications" 2>/dev/null || true
 
   echo "Done. Start tray now with: /usr/local/bin/ryzen-thermal-tray &"
 }
@@ -45,6 +47,8 @@ do_uninstall() {
   echo "Uninstalling ryzen-thermal-guard..."
   pkill -f "/usr/local/bin/ryzen-thermal-tray" 2>/dev/null || true
   rm -f "${HOME}/.config/autostart/ryzen-thermal-tray.desktop"
+  rm -f "${HOME}/.local/share/applications/ryzen-thermal-tray.desktop"
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "${HOME}/.local/share/applications" 2>/dev/null || true
   sudo systemctl disable --now ryzen-thermal-guard.service 2>/dev/null || true
   sudo rm -f /etc/systemd/system/ryzen-thermal-guard.service
   sudo rm -f /usr/local/bin/ryzen-thermal-guard
