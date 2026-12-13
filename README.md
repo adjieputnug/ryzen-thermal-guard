@@ -9,9 +9,9 @@ It keeps full gaming/boost performance during normal operation, automatically ap
 ## Features
 
 - **Dynamic Hysteresis Control (`ryzen-thermal-guard` daemon):**
-  - **Normal / Gaming Mode** (`Tctl < 88°C`): `tctl-temp=85°C`, CPU Boost **ON**, EPP `balance_performance`.
-  - **Cooling Mode** (`Tctl ≥ 88°C` for 12s): drops `tctl-temp=80°C`, CPU Boost **OFF**, EPP `balance_power` to prevent thermal spikes.
-  - **Recovery** (`Tctl ≤ 75°C` for 16s): automatically returns to Normal / Gaming Mode.
+  - **Normal / Gaming Mode** (`Tctl < 85°C`): `tctl-temp=85°C`, CPU Boost **ON**, EPP `balance_performance`.
+  - **Cooling Mode** (`Tctl ≥ 85°C` for 8s): drops `tctl-temp=80°C`, CPU Boost **OFF**, EPP `balance_power` to prevent thermal spikes.
+  - **Recovery** (`Tctl ≤ 65°C` for 60s): automatically returns to Normal / Gaming Mode.
   - **Suspend/Resume Safe:** periodically refreshes `ryzenadj` limits every 60 seconds.
 - **Lightweight System Tray Monitor (`ryzen-thermal-tray`):**
   - Renders a live, color-coded numeric `Tctl` badge directly in the system tray (Blue `<65°C` cool, Green `65–74°C` normal, Orange `75–84°C` warning, Red `≥85°C` hot).
@@ -59,10 +59,10 @@ Edit `/etc/ryzen-thermal-guard.conf` and restart the service:
 ```ini
 NORMAL_TCTL=85
 COOL_TCTL=80
-HOT_ENTER_C=88
-HOT_HOLD_TICKS=3
-COOL_EXIT_C=75
-COOL_HOLD_TICKS=4
+HOT_ENTER_C=85
+HOT_HOLD_TICKS=2
+COOL_EXIT_C=65
+COOL_HOLD_TICKS=15
 POLL_SEC=4
 REFRESH_TICKS=15
 TUNED_NORMAL_PROFILE="auto"
