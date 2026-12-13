@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ryzen Thermal Guard Tray
+Comment=Monitor AMD Ryzen temperature and dynamic thermal guard status
+Exec=/usr/local/bin/ryzen-thermal-tray
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+X-GNOME-Autostart-enabled=true

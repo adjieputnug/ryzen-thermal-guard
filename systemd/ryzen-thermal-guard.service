@@ -1,0 +1,15 @@
+[Unit]
+Description=Dynamic AMD Ryzen Thermal Guard (ryzenadj + cpufreq hysteresis)
+After=multi-user.target tuned.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ryzen-thermal-guard
+RuntimeDirectory=ryzen-thermal-guard
+RuntimeDirectoryMode=0755
+Restart=always
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

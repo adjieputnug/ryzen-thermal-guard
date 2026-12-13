@@ -1,0 +1,209 @@
+#!/usr/bin/env bash
+set -u
+
+CONFIG_FILE="/etc/ryzen-thermal-guard.conf"
+STATUS_DIR="/run/ryzen-thermal-guard"
+STATUS_FILE="${STATUS_DIR}/status.json"
+
+NORMAL_TCTL=85
+COOL_TCTL=80
+HOT_ENTER_C=88
+HOT_HOLD_TICKS=3
+COOL_EXIT_C=75
+COOL_HOLD_TICKS=4
+POLL_SEC=4
+REFRESH_TICKS=15
+TUNED_NORMAL_PROFILE="balanced-bazzite"
+
+if [[ -r "$CONFIG_FILE" ]]; then
+  # shellcheck source=/dev/null
+  source "$CONFIG_FILE"
+fi
+
+HOT_ENTER_MC=$((HOT_ENTER_C * 1000))
+COOL_EXIT_MC=$((COOL_EXIT_C * 1000))
+
+find_k10temp() {
+  local hw
+  for hw in /sys/class/hwmon/hwmon*; do
+    if [[ -r "$hw/name" ]] && [[ "$(<"$hw/name")" == "k10temp" ]] && [[ -r "$hw/temp1_input" ]]; then
+      echo "$hw/temp1_input"
+      return 0
+    fi
+  done
+  return 1
+}
+
+get_boost() {
+  if [[ -r /sys/devices/system/cpu/cpufreq/boost ]]; then
+    cat /sys/devices/system/cpu/cpufreq/boost 2>/dev/null || echo "0"
+  else
+    echo "0"
+  fi
+}
+
+get_epp() {
+  local f="/sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference"
+  if [[ -r "$f" ]]; then
+    cat "$f" 2>/dev/null || echo "unknown"
+  else
+    echo "unknown"
+  fi
+}
+
+get_tuned_profile() {
+  if command -v tuned-adm >/dev/null 2>&1; then
+    tuned-adm active 2>/dev/null | awk -F': ' '{print $2}' || echo "unknown"
+  else
+    echo "none"
+  fi
+}
+
+set_epp() {
+  local val="$1"
+  local f
+  for f in /sys/devices/system/cpu/cpufreq/policy*/energy_performance_preference; do
+    [[ -w "$f" ]] && echo "$val" > "$f" 2>/dev/null || true
+  done
+}
+
+set_boost() {
+  local val="$1"
+  if [[ -w /sys/devices/system/cpu/cpufreq/boost ]]; then
+    echo "$val" > /sys/devices/system/cpu/cpufreq/boost 2>/dev/null || true
+  fi
+}
+
+ensure_normal_profile() {
+  if [[ -n "${TUNED_NORMAL_PROFILE}" ]] && command -v tuned-adm >/dev/null 2>&1; then
+    local active
+    active=$(get_tuned_profile)
+    if [[ "$active" != "$TUNED_NORMAL_PROFILE" ]]; then
+      tuned-adm profile "$TUNED_NORMAL_PROFILE" >/dev/null 2>&1 || true
+    fi
+  fi
+}
+
+write_status() {
+  local st="$1"
+  local temp_mc="$2"
+  local limit_c="$3"
+  local boost_val epp_val tuned_val tctl_c ts tmp_file
+
+  mkdir -p "$STATUS_DIR"
+  chmod 755 "$STATUS_DIR"
+
+  boost_val=$(get_boost)
+  epp_val=$(get_epp)
+  tuned_val=$(get_tuned_profile)
+  tctl_c=$(awk -v m="$temp_mc" 'BEGIN { printf "%.1f", m / 1000.0 }')
+  ts=$(date -Iseconds)
+  tmp_file="${STATUS_FILE}.tmp.$$"
+
+  cat > "$tmp_file" <<EOF
+{
+  "state": "${st}",
+  "tctl_c": ${tctl_c},
+  "tctl_limit_c": ${limit_c},
+  "boost": ${boost_val},
+  "epp": "${epp_val}",
+  "tuned_profile": "${tuned_val}",
+  "hot_enter_c": ${HOT_ENTER_C},
+  "cool_exit_c": ${COOL_EXIT_C},
+  "timestamp": "${ts}"
+}
+EOF
+  chmod 644 "$tmp_file"
+  mv -f "$tmp_file" "$STATUS_FILE"
+}
+
+apply_normal() {
+  local check_tuned="${1:-0}"
+  if [[ "$check_tuned" -eq 1 ]]; then
+    ensure_normal_profile
+  fi
+  set_boost 1
+  set_epp "balance_performance"
+  ryzenadj --tctl-temp="$NORMAL_TCTL" >/dev/null 2>&1 || true
+}
+
+apply_cooling() {
+  ryzenadj --tctl-temp="$COOL_TCTL" >/dev/null 2>&1 || true
+  set_epp "balance_power"
+  set_boost 0
+}
+
+K10TEMP_INPUT=$(find_k10temp || true)
+if [[ -z "${K10TEMP_INPUT}" ]]; then
+  echo "ryzen-thermal-guard: ERROR k10temp hwmon not found" >&2
+  exit 1
+fi
+
+state="normal"
+current_limit="$NORMAL_TCTL"
+hot_ticks=0
+cool_ticks=0
+refresh_counter=0
+
+cleanup() {
+  echo "ryzen-thermal-guard: stopping, restoring boost=1 and EPP=balance_performance"
+  set_boost 1
+  set_epp "balance_performance"
+  local last_mc=0
+  [[ -r "$K10TEMP_INPUT" ]] && last_mc=$(<"$K10TEMP_INPUT") || true
+  write_status "stopped" "${last_mc:-0}" "$NORMAL_TCTL" || true
+  exit 0
+}
+
+trap cleanup SIGTERM SIGINT
+
+apply_normal 1
+init_temp=$(<"$K10TEMP_INPUT" || echo "0")
+write_status "$state" "$init_temp" "$current_limit"
+echo "ryzen-thermal-guard: started monitoring ${K10TEMP_INPUT} (state=${state}, tctl-temp=${current_limit}C)"
+
+while true; do
+  sleep "$POLL_SEC"
+
+  if ! temp=$(<"$K10TEMP_INPUT"); then
+    continue
+  fi
+
+  if [[ "$state" == "normal" ]]; then
+    if (( temp >= HOT_ENTER_MC )); then
+      ((hot_ticks++))
+      if (( hot_ticks >= HOT_HOLD_TICKS )); then
+        state="cooling"
+        current_limit="$COOL_TCTL"
+        hot_ticks=0
+        cool_ticks=0
+        apply_cooling
+        echo "ryzen-thermal-guard: Tctl=$((temp/1000))C >= ${HOT_ENTER_C}C -> cooling mode (tctl-temp=${COOL_TCTL}C, boost=0, epp=balance_power)"
+      fi
+    else
+      hot_ticks=0
+    fi
+  else
+    if (( temp <= COOL_EXIT_MC )); then
+      ((cool_ticks++))
+      if (( cool_ticks >= COOL_HOLD_TICKS )); then
+        state="normal"
+        current_limit="$NORMAL_TCTL"
+        cool_ticks=0
+        hot_ticks=0
+        apply_normal 0
+        echo "ryzen-thermal-guard: Tctl=$((temp/1000))C <= ${COOL_EXIT_C}C -> normal mode (tctl-temp=${NORMAL_TCTL}C, boost=1, epp=balance_performance)"
+      fi
+    else
+      cool_ticks=0
+    fi
+  fi
+
+  ((refresh_counter++))
+  if (( refresh_counter >= REFRESH_TICKS )); then
+    refresh_counter=0
+    ryzenadj --tctl-temp="$current_limit" >/dev/null 2>&1 || true
+  fi
+
+  write_status "$state" "$temp" "$current_limit"
+done
