@@ -1,4 +1,4 @@
-# Ryzen Thermal Guard
+# bazzite_ryzen_thermal_guard
 
 Dynamic thermal guard daemon and lightweight system tray monitor for AMD Ryzen laptops on Linux.
 
@@ -35,8 +35,8 @@ It keeps full gaming/boost performance during normal operation, automatically ap
 ## Installation
 
 ```bash
-git clone https://github.com/adjieputnug/ryzen-thermal-guard.git
-cd ryzen-thermal-guard
+git clone https://github.com/adjieputnug/bazzite_ryzen_thermal_guard.git
+cd bazzite_ryzen_thermal_guard
 chmod +x install.sh
 ./install.sh --install
 ```
