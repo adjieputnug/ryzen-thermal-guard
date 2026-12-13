@@ -94,16 +94,24 @@ def read_daemon_status() -> dict | None:
         return None
 
 
-def pick_badge_color(temp_c: float | None, state: str | None) -> str:
+COLOR_COOL = "#2e86de"     # blue   : < 65 C
+COLOR_NORMAL = "#27ae60"   # green  : 65 - 74 C
+COLOR_WARNING = "#e67e22"  # orange : 75 - 84 C
+COLOR_HOT = "#e74c3c"      # red    : >= 85 C
+COLOR_UNKNOWN = "#7f8c8d"  # gray   : sensor unavailable
+
+
+def pick_badge_color(temp_c: float | None) -> str:
+    """Color reflects the actual temperature only (not the daemon state)."""
     if temp_c is None:
-        return "#7f8c8d"
-    if state == "cooling" or temp_c >= 88.0:
-        return "#e74c3c"
+        return COLOR_UNKNOWN
     if temp_c >= 85.0:
-        return "#e67e22"
+        return COLOR_HOT
     if temp_c >= 75.0:
-        return "#d4ac0d"
-    return "#27ae60"
+        return COLOR_WARNING
+    if temp_c >= 65.0:
+        return COLOR_NORMAL
+    return COLOR_COOL
 
 
 class RyzenThermalTray:
@@ -225,13 +233,13 @@ class RyzenThermalTray:
             if new_state == "cooling":
                 n = Notify.Notification.new(
                     "Ryzen Thermal Guard: Cooling Mode",
-                    f"CPU Tctl reached {temp_str}. Lowered thermal limit to 80°C and disabled boost.",
+                    f"CPU Tctl reached {temp_str}. Lowered thermal limit and disabled boost.",
                     "dialog-warning",
                 )
             else:
                 n = Notify.Notification.new(
                     "Ryzen Thermal Guard: Normal Mode",
-                    f"CPU Tctl cooled to {temp_str}. Restored 85°C limit and full boost.",
+                    f"CPU Tctl cooled to {temp_str}. Restored normal limit and full boost.",
                     "dialog-information",
                 )
             try:
@@ -294,7 +302,7 @@ class RyzenThermalTray:
             self.item_boost.set_label("CPU Boost: -- | EPP: --")
             self.item_tuned.set_label("Tuned Profile: --")
 
-        color = pick_badge_color(temp_c, state)
+        color = pick_badge_color(temp_c)
         self.render_badge_icon(temp_c, color)
         self.maybe_notify_transition(state, temp_c)
 

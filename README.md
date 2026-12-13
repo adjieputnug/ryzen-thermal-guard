@@ -14,7 +14,7 @@ It keeps full gaming/boost performance during normal operation, automatically ap
   - **Recovery** (`Tctl ≤ 75°C` for 16s): automatically returns to Normal / Gaming Mode.
   - **Suspend/Resume Safe:** periodically refreshes `ryzenadj` limits every 60 seconds.
 - **Lightweight System Tray Monitor (`ryzen-thermal-tray`):**
-  - Renders a live, color-coded numeric `Tctl` badge directly in the system tray (Green `<75°C`, Amber `75–84°C`, Orange `85–87°C`, Red `≥88°C` or Cooling Mode).
+  - Renders a live, color-coded numeric `Tctl` badge directly in the system tray (Blue `<65°C` cool, Green `65–74°C` normal, Orange `75–84°C` warning, Red `≥85°C` hot).
   - Displays CPU `Tctl`, iGPU `edge`, APU `PPT` power, NVMe temperature, CPU Boost/EPP state, and active `tuned` profile.
   - Desktop notifications on Normal ↔ Cooling transitions (toggleable).
   - Built-in Details & Logs viewer (`journalctl -u ryzen-thermal-guard.service`).

@@ -21,6 +21,9 @@ if [[ -r "$CONFIG_FILE" ]]; then
 fi
 
 HOT_ENTER_MC=$((HOT_ENTER_C * 1000))
+umask 022
+mkdir -p "$STATUS_DIR"
+TUNED_CACHE="unknown"
 COOL_EXIT_MC=$((COOL_EXIT_C * 1000))
 
 find_k10temp() {
@@ -35,20 +38,21 @@ find_k10temp() {
 }
 
 get_boost() {
-  if [[ -r /sys/devices/system/cpu/cpufreq/boost ]]; then
-    cat /sys/devices/system/cpu/cpufreq/boost 2>/dev/null || echo "0"
-  else
-    echo "0"
-  fi
+  local v=0
+  [[ -r /sys/devices/system/cpu/cpufreq/boost ]] && v=$(</sys/devices/system/cpu/cpufreq/boost)
+  echo "${v:-0}"
 }
 
 get_epp() {
   local f="/sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference"
-  if [[ -r "$f" ]]; then
-    cat "$f" 2>/dev/null || echo "unknown"
-  else
-    echo "unknown"
-  fi
+  local v="unknown"
+  [[ -r "$f" ]] && v=$(<"$f")
+  echo "${v:-unknown}"
+}
+
+# tuned-adm is a heavy Python CLI; only call it occasionally and cache the result
+refresh_tuned_cache() {
+  TUNED_CACHE=$(get_tuned_profile)
 }
 
 get_tuned_profile() {
@@ -109,14 +113,11 @@ write_status() {
   local limit_c="$3"
   local boost_val epp_val tuned_val tctl_c ts tmp_file
 
-  mkdir -p "$STATUS_DIR"
-  chmod 755 "$STATUS_DIR"
-
   boost_val=$(get_boost)
   epp_val=$(get_epp)
-  tuned_val=$(get_tuned_profile)
-  tctl_c=$(awk -v m="$temp_mc" 'BEGIN { printf "%.1f", m / 1000.0 }')
-  ts=$(date -Iseconds)
+  tuned_val="$TUNED_CACHE"
+  tctl_c="$((temp_mc / 1000)).$(( (temp_mc % 1000) / 100 ))"
+  printf -v ts '%(%Y-%m-%dT%H:%M:%S%z)T' -1
   tmp_file="${STATUS_FILE}.tmp.$$"
 
   cat > "$tmp_file" <<EOF
@@ -132,7 +133,6 @@ write_status() {
   "timestamp": "${ts}"
 }
 EOF
-  chmod 644 "$tmp_file"
   mv -f "$tmp_file" "$STATUS_FILE"
 }
 
@@ -177,6 +177,7 @@ cleanup() {
 trap cleanup SIGTERM SIGINT
 
 apply_normal 1
+refresh_tuned_cache
 init_temp=$(<"$K10TEMP_INPUT" || echo "0")
 write_status "$state" "$init_temp" "$current_limit"
 echo "ryzen-thermal-guard: started monitoring ${K10TEMP_INPUT} (state=${state}, tctl-temp=${current_limit}C)"
@@ -222,6 +223,7 @@ while true; do
   if (( refresh_counter >= REFRESH_TICKS )); then
     refresh_counter=0
     ryzenadj --tctl-temp="$current_limit" >/dev/null 2>&1 || true
+    refresh_tuned_cache
   fi
 
   write_status "$state" "$temp" "$current_limit"
